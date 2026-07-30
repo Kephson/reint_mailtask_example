@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace RENOLIT\ReintMailtaskExample\Command;
 
 use Exception;
+use Psr\Http\Message\ServerRequestInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -17,6 +18,7 @@ use TYPO3\CMS\Core\Mail\MailMessage;
 use TYPO3\CMS\Core\Messaging\FlashMessage;
 use TYPO3\CMS\Core\Messaging\FlashMessageService;
 use TYPO3\CMS\Core\Type\ContextualFeedbackSeverity;
+use TYPO3\CMS\Core\Utility\DebugUtility;
 use TYPO3\CMS\Core\Utility\ExtensionManagementUtility;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\View\ViewFactoryData;
@@ -29,6 +31,14 @@ use TYPO3\CMS\Extbase\Utility\LocalizationUtility;
 
 class MailSendoutCommand extends Command
 {
+
+    public function __construct(
+        private readonly SiteFinder $siteFinder
+    )
+    {
+        parent::__construct();
+    }
+
     /**
      * array for default options
      * @var array
@@ -171,16 +181,20 @@ class MailSendoutCommand extends Command
      */
     protected function renderMailContent(string $transLang = 'en', string $templateName = 'Example'): string
     {
+        $site = $this->siteFinder->getSiteByPageId(1);
+        $request = (new ServerRequest())
+            ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_FE)
+            ->withAttribute('site', $site);
+        $GLOBALS['TYPO3_REQUEST'] = $request;
         $templatePathAndFilename = ExtensionManagementUtility::extPath(
                 $this->defaultConfig['extKey']
             ) . 'Resources/Private/Templates/Mail/' . $templateName . '.html';
         $viewFactory = GeneralUtility::makeInstance(ViewFactoryInterface::class);
         $viewFactoryData = new ViewFactoryData(
-            templateRootPaths: [10 => ExtensionManagementUtility::extPath($this->defaultConfig['extKey']) . 'Resources/Private/Backend/Templates/Content/'],
+            templateRootPaths: [10 => ExtensionManagementUtility::extPath($this->defaultConfig['extKey']) . 'Resources/Private/Templates/Mail/'],
             partialRootPaths: [10 => ExtensionManagementUtility::extPath($this->defaultConfig['extKey']) . 'Resources/Private/Partials/'],
             layoutRootPaths: [10 => ExtensionManagementUtility::extPath($this->defaultConfig['extKey']) . 'Resources/Private/Layouts/'],
             templatePathAndFilename: $templatePathAndFilename,
-            request: $GLOBALS['TYPO3_REQUEST'],
         );
         /** @var ViewInterface $view */
         $view = $viewFactory->create($viewFactoryData);
