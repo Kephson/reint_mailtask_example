@@ -11,28 +11,25 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use TYPO3\CMS\Core\Core\Environment;
-use TYPO3\CMS\Core\Core\SystemEnvironmentBuilder;
 use TYPO3\CMS\Core\Exception as CoreException;
 use TYPO3\CMS\Core\Exception\SiteNotFoundException;
-use TYPO3\CMS\Core\Http\ServerRequest;
-use TYPO3\CMS\Core\Information\Typo3Version;
 use TYPO3\CMS\Core\Mail\MailMessage;
-use TYPO3\CMS\Core\Messaging\AbstractMessage;
 use TYPO3\CMS\Core\Messaging\FlashMessage;
 use TYPO3\CMS\Core\Messaging\FlashMessageService;
-use TYPO3\CMS\Core\Site\SiteFinder;
+use TYPO3\CMS\Core\Type\ContextualFeedbackSeverity;
 use TYPO3\CMS\Core\Utility\ExtensionManagementUtility;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
-use TYPO3\CMS\Extbase\Object\Exception as ExtbaseException;
+use TYPO3\CMS\Core\View\ViewFactoryData;
+use TYPO3\CMS\Core\View\ViewFactoryInterface;
+use TYPO3\CMS\Core\View\ViewInterface;
 use TYPO3\CMS\Extbase\Persistence\Exception\IllegalObjectTypeException;
 use TYPO3\CMS\Extbase\Persistence\Exception\InvalidQueryException;
 use TYPO3\CMS\Extbase\Persistence\Exception\UnknownObjectException;
 use TYPO3\CMS\Extbase\Utility\LocalizationUtility;
-use TYPO3\CMS\Fluid\View\StandaloneView;
 
 class MailSendoutCommand extends Command
 {
-    /*
+    /**
      * array for default options
      * @var array
      */
@@ -41,6 +38,9 @@ class MailSendoutCommand extends Command
         'lFilePath' => 'LLL:EXT:reint_mailtask_example/Resources/Private/Language/locallang.xlf:',
     ];
 
+    /**
+     * @return void
+     */
     protected function configure(): void
     {
         $this
@@ -82,6 +82,11 @@ class MailSendoutCommand extends Command
             );
     }
 
+    /**
+     * @param InputInterface $input
+     * @param OutputInterface $output
+     * @return int
+     */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $link = $input->getArgument('link');
@@ -101,16 +106,6 @@ class MailSendoutCommand extends Command
     }
 
     /**
-     * @param SymfonyStyle $io
-     * @param string $link
-     * @param int $linkLang
-     * @param string $transLang
-     * @param string $receiver_email
-     * @param string $receiver_name
-     * @param string $sender_email
-     * @param string $sender_name
-     * @return bool
-     * @throws ExtbaseException
      * @throws IllegalObjectTypeException
      * @throws InvalidQueryException
      * @throws UnknownObjectException
@@ -146,9 +141,9 @@ class MailSendoutCommand extends Command
             }
         } else {
             if ($mailSent) {
-                $messageCode = AbstractMessage::OK;
+                $messageCode = ContextualFeedbackSeverity::OK;
             } else {
-                $messageCode = AbstractMessage::ERROR;
+                $messageCode = ContextualFeedbackSeverity::ERROR;
             }
             /** @var $messageOut FlashMessage */
             $messageOut = GeneralUtility::makeInstance(
@@ -172,46 +167,27 @@ class MailSendoutCommand extends Command
     /**
      * renders a fluid mail template
      *
-     * @param string $transLang
-     * @param string $templateName
-     *
-     * @return string
      * @throws SiteNotFoundException
      */
     protected function renderMailContent(string $transLang = 'en', string $templateName = 'Example'): string
     {
-        $extensionKey = GeneralUtility::underscoredToUpperCamelCase($this->defaultConfig['extKey']);
-
-        /** @var StandaloneView $view */
-        $view = GeneralUtility::makeInstance(StandaloneView::class);
-        $versionInformation = GeneralUtility::makeInstance(Typo3Version::class);
-        if ($versionInformation->getMajorVersion() < 12) {
-            $view->getRequest()->setControllerExtensionName($extensionKey);
-        } else {
-            $request = (new ServerRequest())
-                ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_FE)
-                ->withAttribute('language', $transLang);
-            $view->setRequest($request);
-        }
-        $view->setPartialRootPaths(
-            [
-                10 => ExtensionManagementUtility::extPath($this->defaultConfig['extKey']) . 'Resources/Private/Partials/'
-            ]
-        );
-        $view->setLayoutRootPaths(
-            [
-                10 => ExtensionManagementUtility::extPath($this->defaultConfig['extKey']) . 'Resources/Private/Layouts/'
-            ]
-        );
         $templatePathAndFilename = ExtensionManagementUtility::extPath(
                 $this->defaultConfig['extKey']
             ) . 'Resources/Private/Templates/Mail/' . $templateName . '.html';
-        $view->setTemplatePathAndFilename($templatePathAndFilename);
+        $viewFactory = GeneralUtility::makeInstance(ViewFactoryInterface::class);
+        $viewFactoryData = new ViewFactoryData(
+            templateRootPaths: [10 => ExtensionManagementUtility::extPath($this->defaultConfig['extKey']) . 'Resources/Private/Backend/Templates/Content/'],
+            partialRootPaths: [10 => ExtensionManagementUtility::extPath($this->defaultConfig['extKey']) . 'Resources/Private/Partials/'],
+            layoutRootPaths: [10 => ExtensionManagementUtility::extPath($this->defaultConfig['extKey']) . 'Resources/Private/Layouts/'],
+            templatePathAndFilename: $templatePathAndFilename,
+            request: $GLOBALS['TYPO3_REQUEST'],
+        );
+        /** @var ViewInterface $view */
+        $view = $viewFactory->create($viewFactoryData);
         $view->assignMultiple([
             'config' => $this->defaultConfig,
             'languageKey' => $transLang,
         ]);
-        $view->assign('config', $this->defaultConfig);
         return $view->render();
     }
 
@@ -224,11 +200,10 @@ class MailSendoutCommand extends Command
      * @param string $body Body content for mail
      * @param string $attachment Path to a file
      *
-     * return boolean
+     * return bool
      */
     protected function sendMail(array $receiver = [], array $sender = [], string $subject = '', string $body = '', string $attachment = ''): bool
     {
-
         /** @var $mail MailMessage */
         $mail = GeneralUtility::makeInstance(MailMessage::class);
 

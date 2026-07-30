@@ -7,17 +7,21 @@
 $EM_CONF[$_EXTKEY] = array(
     'title' => 'Scheduler mail task example',
     'description' => 'An example scheduler task with mail send out with Fluid-templates and multilanguage support.',
-    'version' => '2.0.1',
+    'version' => '3.0.0',
     'category' => 'plugin',
     'constraints' => [
         'depends' => [
-            'typo3' => '11.5.0-12.99.99',
+            'typo3' => '13.4.0-13.4.99',
         ],
         'conflicts' => [],
         'suggests' => [],
     ],
+    'state' => 'test',
     'author' => 'Ephraim Härer',
     'author_email' => 'ephraim.haerer@renolit.com',
-    'state' => 'test',
-    'clearCacheOnLoad' => 0,
+    'autoload' => [
+        'psr-4' => [
+            'RENOLIT\\ReintMailtaskExample\\' => 'Classes',
+        ],
+    ],
 );

@@ -20,9 +20,9 @@
 	"require": {
 		"php": "^8.2",
 		"typo3/cms-core": "^13.4",
+		"typo3/cms-fluid": "^13.4",
 		"typo3/cms-frontend": "^13.4",
-		"typo3/cms-scheduler": "^13.4",
-		"typo3/cms-fluid": "^13.4"
+		"typo3/cms-scheduler": "^13.4"
 	},
 	"require-dev": {
 		"ergebnis/composer-normalize": "^2.52",
@@ -37,9 +37,9 @@
 	},
 	"config": {
 		"allow-plugins": {
+			"ergebnis/composer-normalize": true,
 			"typo3/class-alias-loader": true,
-			"typo3/cms-composer-installers": true,
-			"ergebnis/composer-normalize": true
+			"typo3/cms-composer-installers": true
 		},
 		"bin-dir": ".Build/bin",
 		"sort-packages": true,
@@ -47,8 +47,12 @@
 	},
 	"extra": {
 		"typo3/cms": {
+			"Package": {
+				"providesPackages": {}
+			},
 			"cms-package-dir": "{$vendor-dir}/typo3/cms",
 			"extension-key": "reint_mailtask_example",
+			"version": "3.0.0",
 			"web-dir": ".Build/web"
 		}
 	},
