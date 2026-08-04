@@ -1,15 +1,22 @@
 {namespace r=RENOLIT\ReintMailtaskExample\ViewHelpers}
 <f:layout name="Mail" />
 <f:section name="Title">
-	<h1><f:translate key="example_mail_headline" languageKey="{languageKey}" /></h1>
+    <h1><f:translate key="{config.languageFilePath}example_mail_headline" languageKey="{config.transLanguage}"
+                     extensionName="{config.extensionName}" default="This is a test mail" /></h1>
 </f:section>
 <f:section name="Main">
-	<p><f:translate key="example_mail_text" languageKey="{languageKey}" /></p>
-	<p><f:if condition="{r:check.isInteger(variable:'{config.link}')}">
-		<f:then><f:link.page pageUid="{config.link}"><f:translate key="example_mail_link_page" languageKey="{languageKey}" /> (<f:uri.page pageUid="{config.link}" />)</f:link.page></f:then>
-		<f:else><f:link.external uri="{config.link}" target="_blank"><f:translate key="example_mail_link_external" languageKey="{languageKey}" /> (<f:uri.external uri="{config.link}" />)</f:link.external></f:else>
-	</f:if></p>
+    <p><f:translate key="{config.languageFilePath}example_mail_text" languageKey="{config.transLanguage}"
+                    extensionName="{config.extensionName}" default="This is a text as example and could be translated." /></p>
+    <p><f:if condition="{r:check.isInteger(variable:'{config.link}')}">
+        <f:then><f:link.page pageUid="{config.link}"><f:translate key="{config.languageFilePath}example_mail_link_page"
+                                                                  languageKey="{config.transLanguage}" extensionName="{config.extensionName}"
+                                                                  default="This is an example frontend link to an internal page id." /> (<f:uri.page pageUid="{config.link}" />)</f:link.page></f:then>
+        <f:else><f:link.external uri="{config.link}" target="_blank"><f:translate key="{config.languageFilePath}example_mail_link_external"
+                                                                                  languageKey="{config.transLanguage}" extensionName="{config.extensionName}"
+                                                                                  default="This is an example link to an external uri." /> (<f:uri.external uri="{config.link}" />)</f:link.external></f:else>
+    </f:if></p>
 </f:section>
 <f:section name="Footer">
-	<em><f:translate key="example_mail_footer" languageKey="{languageKey}" /></em>
+    <em><f:translate key="{config.languageFilePath}example_mail_footer" languageKey="{config.transLanguage}"
+                     extensionName="{config.extensionName}" default="This is a text in footer." /></em>
 </f:section>

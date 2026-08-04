@@ -14,13 +14,13 @@ use TYPO3\CMS\Core\Core\Environment;
 use TYPO3\CMS\Core\Core\SystemEnvironmentBuilder;
 use TYPO3\CMS\Core\Exception as CoreException;
 use TYPO3\CMS\Core\Exception\SiteNotFoundException;
+use TYPO3\CMS\Core\Http\NormalizedParams;
 use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\CMS\Core\Mail\MailMessage;
 use TYPO3\CMS\Core\Messaging\FlashMessage;
 use TYPO3\CMS\Core\Messaging\FlashMessageService;
 use TYPO3\CMS\Core\Site\SiteFinder;
 use TYPO3\CMS\Core\Type\ContextualFeedbackSeverity;
-use TYPO3\CMS\Core\Utility\DebugUtility;
 use TYPO3\CMS\Core\Utility\ExtensionManagementUtility;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\View\ViewFactoryData;
@@ -30,6 +30,7 @@ use TYPO3\CMS\Extbase\Persistence\Exception\IllegalObjectTypeException;
 use TYPO3\CMS\Extbase\Persistence\Exception\InvalidQueryException;
 use TYPO3\CMS\Extbase\Persistence\Exception\UnknownObjectException;
 use TYPO3\CMS\Extbase\Utility\LocalizationUtility;
+use TYPO3\CMS\Core\Core\Bootstrap;
 
 class MailSendoutCommand extends Command
 {
@@ -40,7 +41,8 @@ class MailSendoutCommand extends Command
      */
     protected array $defaultConfig = [
         'extKey' => 'reint_mailtask_example',
-        'lFilePath' => 'LLL:EXT:reint_mailtask_example/Resources/Private/Language/locallang.xlf:',
+        'extensionName' => 'reintMailtaskExample',
+        'languageFilePath' => 'LLL:EXT:reint_mailtask_example/Resources/Private/Language/locallang.xlf:',
     ];
 
     /**
@@ -81,6 +83,11 @@ class MailSendoutCommand extends Command
                 'Name of sender'
             )
             ->addArgument(
+                'rootpage-id',
+                InputArgument::REQUIRED,
+                'Rootpage id of site to use'
+            )
+            ->addArgument(
                 'link-lang',
                 InputArgument::OPTIONAL,
                 'Language ID of link target'
@@ -97,13 +104,14 @@ class MailSendoutCommand extends Command
         $link = $input->getArgument('link');
         $linkLang = ((int)$input->getArgument('link-lang') > 0) ? (int)$input->getArgument('link-lang') : 0;
         $transLang = $input->getArgument('trans-lang');
-        $receiver_email = $input->getArgument('receiver-email');
-        $receiver_name = $input->getArgument('receiver-name');
-        $sender_email = $input->getArgument('sender-email');
-        $sender_name = $input->getArgument('sender-name');
+        $receiverEmail = $input->getArgument('receiver-email');
+        $receiverName = $input->getArgument('receiver-name');
+        $senderEmail = $input->getArgument('sender-email');
+        $senderName = $input->getArgument('sender-name');
+        $rootpageId = (int)$input->getArgument('rootpage-id');
         $io = new SymfonyStyle($input, $output);
         try {
-            $this->runTask($io, $link, $linkLang, $transLang, $receiver_email, $receiver_name, $sender_email, $sender_name);
+            $this->runTask($io, $link, $linkLang, $transLang, $receiverEmail, $receiverName, $senderEmail, $senderName, $rootpageId);
         } catch (Exception) {
             return Command::FAILURE;
         }
@@ -116,16 +124,18 @@ class MailSendoutCommand extends Command
      * @throws UnknownObjectException
      * @throws CoreException
      */
-    public function runTask(SymfonyStyle $io, string $link, int $linkLang, string $transLang, string $receiver_email, string $receiver_name, string $sender_email, string $sender_name): bool
+    public function runTask(SymfonyStyle $io, string $link, int $linkLang, string $transLang,
+                            string       $receiverEmail, string $receiverName, string $senderEmail, string $senderName,
+                            int          $rootpageId): bool
     {
         $this->defaultConfig['link'] = $link;
         $this->defaultConfig['linkLang'] = $linkLang;
         $this->defaultConfig['transLanguage'] = $transLang;
-        $receiver = [$receiver_email => $receiver_name];
-        $sender = [$sender_email => $sender_name];
+        $receiver = [$receiverEmail => $receiverName];
+        $sender = [$senderEmail => $senderName];
 
-        $subject = LocalizationUtility::translate($this->defaultConfig['lFilePath'] . 'subject', $this->defaultConfig['extKey'], null, $transLang);
-        $body = $this->renderMailContent($transLang);
+        $subject = LocalizationUtility::translate($this->defaultConfig['languageFilePath'] . 'subject', $this->defaultConfig['extensionName'], null, $transLang);
+        $body = $this->renderMailContent($rootpageId);
         $mailSent = $this->sendMail($receiver, $sender, $subject, $body);
 
         if ($mailSent) {
@@ -174,15 +184,29 @@ class MailSendoutCommand extends Command
      *
      * @throws SiteNotFoundException
      */
-    protected function renderMailContent(string $transLang = 'en', string $templateName = 'Example'): string
+    protected function renderMailContent(int $rootpageId, string $templateName = 'Example'): string
     {
+        $data = [
+            'config' => $this->defaultConfig,
+        ];
+        Bootstrap::initializeBackendAuthentication();
         $templatePathAndFilename = ExtensionManagementUtility::extPath(
                 $this->defaultConfig['extKey']
             ) . 'Resources/Private/Templates/Mail/' . $templateName . '.html';
         $siteFinder = GeneralUtility::makeInstance(SiteFinder::class);
-        $site = $siteFinder->getSiteByPageId(1);
+        $site = $siteFinder->getSiteByPageId($rootpageId);
+        $normalizedParams = new NormalizedParams(
+            [
+                'HTTP_HOST' => $site->getBase()->getHost(),
+                'HTTPS' => $site->getBase()->getScheme() === 'https' ? 'on' : 'off',
+            ],
+            $systemConfiguration ?? $GLOBALS['TYPO3_CONF_VARS']['SYS'],
+            '',
+            ''
+        );
         $request = (new ServerRequest())
-            ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_FE)
+            ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_BE)
+            ->withAttribute('normalizedParams', $normalizedParams)
             ->withAttribute('site', $site);
         $GLOBALS['TYPO3_REQUEST'] = $request;
         $viewFactory = GeneralUtility::makeInstance(ViewFactoryInterface::class);
@@ -190,15 +214,11 @@ class MailSendoutCommand extends Command
             templateRootPaths: [10 => ExtensionManagementUtility::extPath($this->defaultConfig['extKey']) . 'Resources/Private/Templates/Mail/'],
             partialRootPaths: [10 => ExtensionManagementUtility::extPath($this->defaultConfig['extKey']) . 'Resources/Private/Partials/'],
             layoutRootPaths: [10 => ExtensionManagementUtility::extPath($this->defaultConfig['extKey']) . 'Resources/Private/Layouts/'],
-            templatePathAndFilename: $templatePathAndFilename,
-            request: $request
+            templatePathAndFilename: $templatePathAndFilename
         );
         /** @var ViewInterface $view */
         $view = $viewFactory->create($viewFactoryData);
-        $view->assignMultiple([
-            'config' => $this->defaultConfig,
-            'languageKey' => $transLang,
-        ]);
+        $view->assignMultiple($data);
         return $view->render();
     }
 
